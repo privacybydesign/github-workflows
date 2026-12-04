@@ -3,6 +3,12 @@
 ## Unreleased
 
 - `sonarqube.yml`: new reusable workflow. SonarQube Cloud analysis that fails on a failed quality gate, for public repositories, on the default branch and pull requests into it. Private repositories opt in with the Actions variable `SONAR_SCAN_PRIVATE_REPO` set to `true`. Private repositories without it, other branches, merge-queue runs, and pull requests without the `SONAR_TOKEN` secret (forks, Dependabot) succeed without analysing. Paths to leave out go in the `exclusions` input (comma-separated globs).
+- `go-checks.yml`: test results and coverage for `sonarqube.yml`.
+  - The default `test-command` is now `go test -race -json -coverprofile=coverage.out ./... | tee report.json`. A caller that keeps the default sees its test output in the log as JSON events, one per line. A caller that sets its own `test-command` or uses `test-dockerfile` is unchanged.
+  - `test-report-file`: the `go test -json` output to collect next to the coverage file, with the same path rules as `coverage-file`. Empty by default. With `upload-coverage`, it goes into the same artifact.
+  - `coverage-artifact-name`: the name of the uploaded artifact, `coverage` by default.
+- `node-checks.yml`: `coverage-file` and `upload-coverage` upload the coverage report the scripts write as an artifact named by `coverage-artifact-name` (`coverage` by default), keeping its path relative to `working-directory`. Both are off by default. With both set, the job fails when the scripts did not write the file.
+- Status checks templates for Go and Node: a `sonarqube` job that `Status checks passed` needs, fed by the coverage and (for Go) the test results of the `go` or `node` job. Set a repository up in SonarQube Cloud as the README describes before it copies the new template, or the gate fails.
 
 ## v1.3.0
 
