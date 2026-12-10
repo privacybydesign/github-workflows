@@ -1,5 +1,6 @@
-# CI for this repository: lint every workflow with actionlint and zizmor
-# (using the shared workflow-lint.yml from this same commit).
+# CI for this repository: lint every workflow with actionlint, audit every
+# workflow and action with zizmor (using the shared workflow-lint.yml from
+# this same commit), and run the tests of the actions in actions/.
 name: Self CI
 
 on:
@@ -17,13 +18,33 @@ jobs:
       contents: read
     with:
       zizmor-config: zizmor.yml
-      paths: .github templates/workflows
+      paths: .github templates/workflows actions
       actionlint-paths: .github/workflows templates/workflows
+
+  # test/*.test.mjs: the scripts behind the actions, run against a stub gh.
+  # They need bash and jq, which ubuntu-latest has.
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: node --test
+        run: node --test
 
   passed:
     name: Status checks passed
     if: always()
-    needs: [workflow-lint]
+    needs: [workflow-lint, tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
