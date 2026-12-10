@@ -1,6 +1,6 @@
 # github-workflows
 
-Reusable GitHub Actions workflows for the [privacybydesign](https://github.com/privacybydesign) (Yivi) repositories.
+Reusable GitHub Actions workflows and actions for the [privacybydesign](https://github.com/privacybydesign) (Yivi) repositories.
 
 ## Workflows
 
@@ -20,6 +20,12 @@ Reusable GitHub Actions workflows for the [privacybydesign](https://github.com/p
 | `workflow-lint.yml` | actionlint and zizmor |
 | `pr-title.yml` | Checks that pull request titles follow Conventional Commits |
 | `release-please.yml` | Release pull requests and GitHub releases |
+
+## Actions
+
+| Action | What it does |
+|---|---|
+| `actions/file-issues` | Files the findings of a CI check as issues, one per finding, and closes each when its finding is gone |
 
 ## Usage
 
@@ -52,6 +58,61 @@ On private repositories, artifact attestations are skipped, and `codeql.yml` and
 The Status checks templates include a `sonarqube` job. On a public repository it needs the `SONAR_TOKEN` secret, the repository imported in the privacybydesign organization on [SonarQube Cloud](https://sonarcloud.io), and Automatic Analysis turned off there. Don't forget to add the repository to `Selected repositories` of the SonarQube Cloud GitHub App (organization Settings > GitHub Apps > SonarQube Cloud > Configure), or SonarQube Cloud can't import it. The job then fails when the quality gate fails. It only analyses the default branch and pull requests into the default branch; runs on other branches succeed without analysing. On a private repository it succeeds without analysing, so you can keep or remove it, unless you set the Actions variable `SONAR_SCAN_PRIVATE_REPO` to `true` in the repository: then it analyses the private repository too (this needs a paid SonarQube Cloud plan). Our subscription allows 50k lines of code for private repositories, so check the remaining allowance in SonarQube Cloud before you opt in. Pull requests without access to the secret (forks, Dependabot without a Dependabot secret) skip the analysis. To leave paths out of the analysis without editing the template, set the Actions variable `SONAR_EXCLUSIONS` in the repository to comma-separated globs (for example `**/testdata/**,docs/**`); it replaces the template default, which every run uses otherwise, scheduled runs included.
 
 In the privacybydesign organization, public repositories get CodeQL through GitHub's default setup (security configuration "GitHub recommended"), so the templates leave out the `codeql` job: with default setup enabled, GitHub rejects results from a separate CodeQL workflow.
+
+## Filing issues from CI
+
+A check that can fail on `main` without anyone pushing (a dependency audit, a link check, a drift check) can file what it finds as issues. The checker writes every current finding to a JSON file, and `actions/file-issues` runs as the next step:
+
+```yaml
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Writes findings.json and records the exit code instead of failing:
+      # 0 clean, 1 findings, 2 could not determine.
+      - name: Check links
+        id: check
+        run: |
+          code=0
+          ./scripts/check-links.sh > findings.json || code=$?
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+
+      # Fails the job with the checker's exit code.
+      - uses: privacybydesign/github-workflows/actions/file-issues@v1
+        if: ${{ !cancelled() }}
+        with:
+          findings: findings.json
+          label: broken-link
+          checker-exit: ${{ steps.check.outputs.exit }}
+```
+
+`findings.json` lists every finding the checker knows about, `[]` when there are none:
+
+```json
+[
+  {
+    "key": "docs/setup.md:example.com/old",
+    "title": "Broken link in docs/setup.md",
+    "body": "`https://example.com/old` returns 404."
+  }
+]
+```
+
+Each finding gets one open issue under the label. When its `body` changes, the issue gets a comment with the new text, and when the finding is no longer in the file, the issue is closed with a link to the run. The `key` (letters, digits and `. _ : / -`) is what identifies a finding from one run to the next: the action keeps it in a hidden line at the end of the issue body and finds the issue by that line, so you can retitle an issue without getting a second one. Issues under the label without that line, filed by a person, are left alone. The action creates the label when it does not exist, and sets its colour and description on every run.
+
+The action writes only on a `push`, `schedule` or `workflow_dispatch` run on `main`. On a pull request or another branch it prints what it would file and changes nothing, so the job can run on every event. A repository whose default branch has another name sets the `branch` input, for example `branch: master`; without it the action never files there. The runner needs `gh` and `jq`, which GitHub-hosted runners have.
+
+The step exits with `checker-exit`, so findings fail the job. It exits 2 when `checker-exit` is 2 or when a call to GitHub failed, and closes nothing when `checker-exit` is 2. The checker step above records its exit code instead of failing, so the action always runs after it; `!cancelled()` runs it after a failed earlier step too, where it exits 2 without touching an issue.
+
+Set `close-cleared: false` for a checker that sees only part of the findings on each run, such as one that checks only the tags of the latest release: its clean run says nothing about older findings. The inputs are documented in [`actions/file-issues/action.yml`](actions/file-issues/action.yml).
 
 ## Runners
 

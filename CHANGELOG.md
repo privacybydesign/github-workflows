@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `actions/file-issues`: new composite action, the first action in this repository. A CI job calls it as a step after its checker, with the checker's findings in a JSON file and the checker's exit code. It files one issue per finding in the calling repository, comments on the issue when the text of the finding changes, and closes the issue when the finding is gone. It finds its issues by a hidden line in the issue body, not by title, and leaves issues it did not file alone. It writes only on a push, schedule or manual run on `main`, or on the branch named by its `branch` input; on a pull request or another branch it prints what it would file. The step exits with the checker's exit code, or with 2 when a `gh` call failed. Callers reference it as `privacybydesign/github-workflows/actions/file-issues@v1` and grant `issues: write`. The README has a caller snippet under "Filing issues from CI".
+- Self CI runs the tests of the action (`node --test`), and `Status checks passed` needs them.
+
 ## v1.4.0
 
 - `sonarqube.yml`: new reusable workflow. SonarQube Cloud analysis that fails on a failed quality gate, for public repositories, on the default branch and pull requests into it. Private repositories opt in with the Actions variable `SONAR_SCAN_PRIVATE_REPO` set to `true`. Private repositories without it, other branches, merge-queue runs, and pull requests without the `SONAR_TOKEN` secret (forks, Dependabot) succeed without analysing. Paths to leave out go in the `exclusions` input (comma-separated globs).

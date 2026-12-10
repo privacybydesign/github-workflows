@@ -1,0 +1,68 @@
+# Composite action: file the findings of a CI check as issues.
+#
+# Call it as a step after the checker. It files one issue per finding in the
+# calling repository, comments when a finding's text changes, and closes the
+# issue when the finding is gone. It writes only on a push, schedule or
+# workflow_dispatch run on the branch named by `branch` (main by default);
+# elsewhere it prints what it would file. The step exits with checker-exit,
+# or with 2 when a gh call failed.
+#
+# Required caller permissions: issues: write
+# Required on the runner: bash, gh and jq (GitHub-hosted runners have them).
+#
+# All logic is in file-issues.sh; test/file-issues.test.mjs covers it.
+
+name: File issues
+description: >-
+  Files one issue per finding of a CI check, comments when a finding changes,
+  and closes the issue when the finding is gone.
+
+inputs:
+  findings:
+    description: >-
+      Path, relative to the workspace, to a JSON file: an array of
+      {"key", "title", "body"} that lists every current finding (possibly []).
+      A key matches ^[A-Za-z0-9._:/-]+$ and identifies the finding across runs.
+    required: true
+  label:
+    description: The label this filer owns. Every issue it files carries it.
+    required: true
+  checker-exit:
+    description: "The checker's exit code: 0 (clean), 1 (findings) or 2 (could not determine)."
+    required: true
+  close-cleared:
+    description: >-
+      Close the issues whose key is no longer in `findings`. Set it to false for
+      a checker that sees only part of the findings on each run.
+    required: false
+    default: "true"
+  branch:
+    description: >-
+      The branch whose push, schedule and workflow_dispatch runs may write.
+      Runs on any other ref only print what they would file. Set it when the
+      default branch is not main.
+    required: false
+    default: main
+  github-token:
+    description: Token that gh uses. Needs issues write on the calling repository.
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    # Every input and context value reaches the script through env, never
+    # through an expression in the run text.
+    - name: File issues
+      shell: bash
+      env:
+        INPUT_FINDINGS: ${{ inputs.findings }}
+        INPUT_LABEL: ${{ inputs.label }}
+        INPUT_CHECKER_EXIT: ${{ inputs.checker-exit }}
+        INPUT_CLOSE_CLEARED: ${{ inputs.close-cleared }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        GH_REPO: ${{ github.repository }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        "${GITHUB_ACTION_PATH}/file-issues.sh"
