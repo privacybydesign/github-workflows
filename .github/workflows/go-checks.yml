@@ -49,6 +49,14 @@ on:
       govulncheck-version:
         type: string
         default: v1.9.0
+      govulncheck-only-fail-on-go-changes:
+        description: >-
+          On pull requests and in the merge queue, only fail on vulnerabilities when the change touches Go code
+          (*.go, go.mod, go.sum or go.work, anywhere in the repository). Otherwise report them as a warning: a newly
+          published vulnerability is then no reason to hold up the change. Every other event always fails, so run
+          the caller on a schedule too.
+        type: boolean
+        default: false
       timeout-minutes:
         type: number
         default: 30
@@ -139,7 +147,16 @@ jobs:
           PACKAGES: ${{ inputs.apt-packages }}
         run: |
           read -ra pkgs <<< "$PACKAGES"
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
+          # An unreachable mirror only gives a warning in `update`, so try both again.
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 update \
+              && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "${pkgs[@]}"; then
+              exit 0
+            fi
+            echo "::warning::Installing system packages failed (attempt $attempt of 3)"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
+          done
+          exit 1
 
       - name: Check gofmt
         if: inputs.check-gofmt
@@ -185,6 +202,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the previous commit, to see what the change touches
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -198,13 +216,55 @@ jobs:
           PACKAGES: ${{ inputs.apt-packages }}
         run: |
           read -ra pkgs <<< "$PACKAGES"
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
+          # An unreachable mirror only gives a warning in `update`, so try both again.
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 update \
+              && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "${pkgs[@]}"; then
+              exit 0
+            fi
+            echo "::warning::Installing system packages failed (attempt $attempt of 3)"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
+          done
+          exit 1
+
+      - name: Decide whether vulnerabilities fail the job
+        id: mode
+        env:
+          ONLY_GO_CHANGES: ${{ inputs.govulncheck-only-fail-on-go-changes }}
+          EVENT: ${{ github.event_name }}
+        # On these two events the checkout is a commit on top of the base branch, so its
+        # first parent is the base. (A merge queue that rebases puts several commits on top;
+        # the pull request's own check has then seen all of them.) If the change cannot be
+        # determined, the job fails on vulnerabilities as usual.
+        run: |
+          fail=true
+          if [ "$ONLY_GO_CHANGES" = true ] && [[ "$EVENT" =~ ^(pull_request|merge_group)$ ]]; then
+            if files="$(git diff --name-only HEAD^1 HEAD -- ':/*.go' ':/*go.mod' ':/*go.sum' ':/*go.work' ':/*go.work.sum')" \
+              && [ -z "$files" ]; then
+              fail=false
+            fi
+          fi
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
 
       - name: govulncheck
         env:
           VERSION: ${{ inputs.govulncheck-version }}
-        # `go run pkg@version` is verified against the Go checksum database.
-        run: go run "golang.org/x/vuln/cmd/govulncheck@${VERSION}" ./...
+          FAIL: ${{ steps.mode.outputs.fail }}
+        # Installed instead of `go run`, which hides the exit code. Both verify the module
+        # against the Go checksum database.
+        run: |
+          GOBIN="$RUNNER_TEMP/bin" go install "golang.org/x/vuln/cmd/govulncheck@${VERSION}"
+          if [ "$FAIL" = false ]; then
+            echo "::remove-matcher owner=go::" # it would show the findings as errors
+          fi
+          status=0
+          "$RUNNER_TEMP/bin/govulncheck" ./... || status=$?
+          # 3 means that it found vulnerabilities. Any other code is a failure of the check.
+          if [ "$status" -eq 3 ] && [ "$FAIL" = false ]; then
+            echo "::warning title=govulncheck::Found vulnerabilities. This change does not touch Go code, so they do not fail the job; see the log."
+            exit 0
+          fi
+          exit "$status"
 
   test:
     if: inputs.test-dockerfile != '' || inputs.test-command != ''
@@ -259,7 +319,16 @@ jobs:
           PACKAGES: ${{ inputs.apt-packages }}
         run: |
           read -ra pkgs <<< "$PACKAGES"
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
+          # An unreachable mirror only gives a warning in `update`, so try both again.
+          for attempt in 1 2 3; do
+            if sudo apt-get -o Acquire::Retries=3 update \
+              && sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "${pkgs[@]}"; then
+              exit 0
+            fi
+            echo "::warning::Installing system packages failed (attempt $attempt of 3)"
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 20)); fi
+          done
+          exit 1
 
       - name: Test
         id: native-test
