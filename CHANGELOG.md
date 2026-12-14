@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.6.0
 
 - `go-checks.yml`:
   - `govulncheck-only-fail-on-go-changes`: on pull requests and in the merge queue, vulnerabilities only fail the job when the change touches Go code (`*.go`, `go.mod`, `go.sum` or `go.work`). Otherwise they are a warning, so a newly published vulnerability does not hold up changes that have nothing to do with it. Other events always fail, so a caller that turns this on also needs to run on a schedule. Off by default.
