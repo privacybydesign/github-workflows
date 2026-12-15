@@ -1,0 +1,7 @@
+# job.workflow_repository and job.workflow_sha (the repository and commit of the reusable
+# workflow itself) are newer than the pinned actionlint. Remove this once workflow-lint.yml
+# moves to an actionlint that knows them.
+paths:
+  .github/workflows/irmamobile-*.yml:
+    ignore:
+      - 'property "workflow_(repository|sha)" is not defined in object type'

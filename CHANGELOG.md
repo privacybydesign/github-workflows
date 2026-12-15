@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.7.0
+
+- The pipelines of the Yivi app ([irmamobile](https://github.com/privacybydesign/irmamobile)) move to this repository. The jobs are the ones irmamobile had, with the current major versions of the actions; the old ones still targeted Node.js 20.
+  - `irmamobile-status-checks.yml`: lint, unit tests, the Android and iOS builds, the Go checks, CodeQL, dependency review and workflow lint.
+  - `irmamobile-delivery.yml`: the signed distribution builds with SBOM. The caller passes the secrets of its environments by name.
+  - `irmamobile-record-ios-tests.yml`: videos of the integration tests a pull request changes.
+  - `actions/irmamobile-setup`: the build environment. Go comes from `yivi_core/go.mod` and the Xcode version is an input, so both change together with the app.
+  - `actions/upload-dart-symbols`: uploads the Dart symbols of an obfuscated Flutter build to Sentry.
+- `changelog.yml`: new reusable workflow. A pull request has to update the changelog or carry the label `skip-changelog`; pull requests of Dependabot are skipped.
+- Dependabot also updates the actions that the composite actions in `actions/` use.
+
 ## v1.6.0
 
 - `go-checks.yml`:

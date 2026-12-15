@@ -1,0 +1,50 @@
+# Reusable workflow: require a changelog entry.
+#
+# A pull request passes when it changes the changelog, carries the skip label, or was opened
+# by Dependabot, which cannot write an entry. Call it on pull_request with the types
+# opened, synchronize, reopened, labeled and unlabeled, so a label takes effect right away.
+#
+# Required caller permissions: contents: read
+
+name: Changelog
+
+on:
+  workflow_call:
+    inputs:
+      file:
+        description: Path of the changelog.
+        type: string
+        default: CHANGELOG.md
+      skip-label:
+        description: Label for pull requests that do not need an entry.
+        type: string
+        default: skip-changelog
+
+permissions: {}
+
+jobs:
+  changelog:
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' && !contains(github.event.pull_request.labels.*.name, inputs.skip-label) }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check for a changelog entry
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CHANGELOG: ${{ inputs.file }}
+          SKIP_LABEL: ${{ inputs.skip-label }}
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "$BASE_SHA"...HEAD -- "$CHANGELOG"; then
+            echo "$CHANGELOG was updated."
+            exit 0
+          fi
+          echo "::error::$CHANGELOG was not updated. Update it under the 'Unreleased' section, or add the '$SKIP_LABEL' label if this change does not warrant a changelog entry."
+          exit 1
