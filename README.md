@@ -20,12 +20,18 @@ Reusable GitHub Actions workflows and actions for the [privacybydesign](https://
 | `workflow-lint.yml` | actionlint and zizmor |
 | `pr-title.yml` | Checks that pull request titles follow Conventional Commits |
 | `release-please.yml` | Release pull requests and GitHub releases |
+| `changelog.yml` | Checks that a pull request updates `CHANGELOG.md` or carries the label `skip-changelog` |
+| `irmamobile-status-checks.yml` | The Yivi app: lint, tests, Android and iOS builds, Go checks, CodeQL, dependency review and workflow lint |
+| `irmamobile-delivery.yml` | The Yivi app: signed distribution builds with SBOM |
+| `irmamobile-record-ios-tests.yml` | The Yivi app: videos of the integration tests a pull request changes |
 
 ## Actions
 
 | Action | What it does |
 |---|---|
 | `actions/file-issues` | Files the findings of a CI check as issues, one per finding, and closes each when its finding is gone |
+| `actions/irmamobile-setup` | The build environment of the Yivi app, with its caches |
+| `actions/upload-dart-symbols` | Uploads the Dart symbols of an obfuscated Flutter build to Sentry |
 
 ## Usage
 
@@ -114,9 +120,17 @@ The step exits with `checker-exit`, so findings fail the job. It exits 2 when `c
 
 Set `close-cleared: false` for a checker that sees only part of the findings on each run, such as one that checks only the tags of the latest release: its clean run says nothing about older findings. The inputs are documented in [`actions/file-issues/action.yml`](actions/file-issues/action.yml).
 
+## The Yivi app
+
+The pipelines of [irmamobile](https://github.com/privacybydesign/irmamobile) are in this repository too, so a change to a pipeline is made here, whichever repository it is for. irmamobile keeps the triggers, the `Status checks passed` gate, its secrets and environments, and what belongs to a commit of the app: the Fastlane lanes, the install scripts in `ci_scripts/`, the Go version in `yivi_core/go.mod`, and the runner image and Xcode version, which it passes as inputs.
+
+Self CI lints these workflows but cannot build the app. Try a change from a branch of irmamobile first: let it call the workflow at the commit of your branch here (`irmamobile-status-checks.yml@<sha>`) and open a draft pull request. The workflow then also uses `actions/irmamobile-setup` of that commit. Delivery only runs on `master` of irmamobile, because its environments allow no other branch.
+
+A workflow that uses an action of this repository checks it out at its own commit, with `job.workflow_repository` and `job.workflow_sha`, instead of referring to `@v1`.
+
 ## Runners
 
-Every job runs on `${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}`. `LINUX_RUNNER` is an organization variable that holds a runner label (for example `self-hosted`) and is visible to private repositories only. Private repositories therefore use the organization's self-hosted runners, and public repositories stay on GitHub-hosted runners. To move everything back to GitHub-hosted runners, delete the variable; no repository needs to change. A `runs-on` input, where a workflow has one, overrides the variable for that caller.
+Except for the `irmamobile-*` workflows, which need GitHub-hosted runners, every job runs on `${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}`. `LINUX_RUNNER` is an organization variable that holds a runner label (for example `self-hosted`) and is visible to private repositories only. Private repositories therefore use the organization's self-hosted runners, and public repositories stay on GitHub-hosted runners. To move everything back to GitHub-hosted runners, delete the variable; no repository needs to change. A `runs-on` input, where a workflow has one, overrides the variable for that caller.
 
 ## Versioning
 

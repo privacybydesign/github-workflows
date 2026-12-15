@@ -1,7 +1,8 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
-    directory: /
+    # The composite actions are not in the root, so Dependabot does not find them by itself.
+    directories: ["/", "/actions/*"]
     schedule:
       interval: weekly
     groups:
