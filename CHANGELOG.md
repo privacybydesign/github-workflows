@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.7.1
+
+- `actions/upload-dart-symbols`: a failed upload to Sentry is a warning instead of an error, so an expired token or an outage at Sentry no longer fails the delivery builds of the Yivi app. The symbols are still kept as a build artifact. A wrong checksum of `sentry-cli` still fails the job.
+
 ## v1.7.0
 
 - The pipelines of the Yivi app ([irmamobile](https://github.com/privacybydesign/irmamobile)) move to this repository. The jobs are the ones irmamobile had, with the current major versions of the actions; the old ones still targeted Node.js 20.
