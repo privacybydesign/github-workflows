@@ -1,7 +1,8 @@
 name: Upload Dart symbols to Sentry
 description: >
   Uploads the symbols of an obfuscated build to Sentry, so the Dart frames of its
-  crash reports show function names instead of addresses.
+  crash reports show function names instead of addresses. A failed upload is a
+  warning, so Sentry cannot hold up a build.
 inputs:
   auth-token:
     description: Sentry auth token that may upload debug files. Without it the upload is skipped.
@@ -33,6 +34,7 @@ runs:
       shell: bash
       run: echo "::warning::Dart symbols not uploaded to Sentry, SENTRY_AUTH_TOKEN, SENTRY_ORG or SENTRY_PROJECT is not set. Dart frames of this build stay unreadable in Sentry."
     - name: Download sentry-cli
+      id: sentry-cli
       if: inputs.auth-token != '' && inputs.org != '' && inputs.project != ''
       shell: bash
       env:
@@ -47,13 +49,18 @@ runs:
           macOS-*) asset=sentry-cli-Darwin-universal; sha256=$SHA256_MACOS ;;
           *) echo "::error::No sentry-cli pinned for $RUNNER_OS-$RUNNER_ARCH"; exit 1 ;;
         esac
-        curl --fail --silent --show-error --location --retry 3 \
+        if ! curl --fail --silent --show-error --location --retry 3 \
           --output "$RUNNER_TEMP/sentry-cli" \
-          "https://github.com/getsentry/sentry-cli/releases/download/$SENTRY_CLI_VERSION/$asset"
+          "https://github.com/getsentry/sentry-cli/releases/download/$SENTRY_CLI_VERSION/$asset"; then
+          echo "::warning::Dart symbols not uploaded to Sentry, sentry-cli could not be downloaded. Dart frames of this build stay unreadable in Sentry."
+          exit 0
+        fi
+        # A wrong checksum does fail the job: then the file is not the one we pinned.
         echo "$sha256  $RUNNER_TEMP/sentry-cli" | shasum -a 256 --check
         chmod +x "$RUNNER_TEMP/sentry-cli"
+        echo "ready=true" >> "$GITHUB_OUTPUT"
     - name: Upload Dart symbols
-      if: inputs.auth-token != '' && inputs.org != '' && inputs.project != ''
+      if: steps.sentry-cli.outputs.ready == 'true'
       shell: bash
       env:
         SENTRY_AUTH_TOKEN: ${{ inputs.auth-token }}
@@ -64,4 +71,6 @@ runs:
       run: |
         # An empty SENTRY_URL is not the same as none.
         if [ -z "$SENTRY_URL" ]; then unset SENTRY_URL; fi
-        "$RUNNER_TEMP/sentry-cli" debug-files upload "$SYMBOLS_PATH"
+        if ! "$RUNNER_TEMP/sentry-cli" debug-files upload "$SYMBOLS_PATH"; then
+          echo "::warning::Dart symbols not uploaded to Sentry, see the error above. Dart frames of this build stay unreadable in Sentry. With status 401 or 403, SENTRY_AUTH_TOKEN has to be replaced."
+        fi
