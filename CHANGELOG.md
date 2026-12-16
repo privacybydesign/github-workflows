@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.0
+
+- `irmamobile-delivery.yml`:
+  - Uploads the production builds of the Yivi app to TestFlight (internal testers) and to the internal track of Google Play. It needs new secrets: `APP_STORE_CONNECT_KEY`, `APP_STORE_CONNECT_KEY_ID` and `APP_STORE_CONNECT_ISSUER_ID`, and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON`. They are optional: without them the upload is skipped with a warning.
+  - The production builds only run when the build number in `yivi_app/pubspec.yaml` goes up, no longer on any change to the version line. The stores refuse a build number they have already seen.
+- `irmamobile-dry-run-distribution.yml`: new reusable workflow. Has App Store Connect and Google Play validate a production build without uploading it.
+- `irmamobile-status-checks.yml`: the APK with the prototypes is uploaded again as the artifact `prototypes-alpha-android`. The path was wrong, so nothing was uploaded.
+
 ## v1.7.1
 
 - `actions/upload-dart-symbols`: a failed upload to Sentry is a warning instead of an error, so an expired token or an outage at Sentry no longer fails the delivery builds of the Yivi app. The symbols are still kept as a build artifact. A wrong checksum of `sentry-cli` still fails the job.
