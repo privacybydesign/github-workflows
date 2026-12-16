@@ -22,7 +22,8 @@ Reusable GitHub Actions workflows and actions for the [privacybydesign](https://
 | `release-please.yml` | Release pull requests and GitHub releases |
 | `changelog.yml` | Checks that a pull request updates `CHANGELOG.md` or carries the label `skip-changelog` |
 | `irmamobile-status-checks.yml` | The Yivi app: lint, tests, Android and iOS builds, Go checks, CodeQL, dependency review and workflow lint |
-| `irmamobile-delivery.yml` | The Yivi app: signed distribution builds with SBOM |
+| `irmamobile-delivery.yml` | The Yivi app: signed distribution builds with SBOM, and the upload of releases to TestFlight and Google Play (internal track) |
+| `irmamobile-dry-run-distribution.yml` | The Yivi app: has both stores validate a production build without uploading it |
 | `irmamobile-record-ios-tests.yml` | The Yivi app: videos of the integration tests a pull request changes |
 
 ## Actions
@@ -124,7 +125,7 @@ Set `close-cleared: false` for a checker that sees only part of the findings on 
 
 The pipelines of [irmamobile](https://github.com/privacybydesign/irmamobile) are in this repository too, so a change to a pipeline is made here, whichever repository it is for. irmamobile keeps the triggers, the `Status checks passed` gate, its secrets and environments, and what belongs to a commit of the app: the Fastlane lanes, the install scripts in `ci_scripts/`, the Go version in `yivi_core/go.mod`, and the runner image and Xcode version, which it passes as inputs.
 
-Self CI lints these workflows but cannot build the app. Try a change from a branch of irmamobile first: let it call the workflow at the commit of your branch here (`irmamobile-status-checks.yml@<sha>`) and open a draft pull request. The workflow then also uses `actions/irmamobile-setup` of that commit. Delivery only runs on `master` of irmamobile, because its environments allow no other branch.
+Self CI lints these workflows but cannot build the app. Try a change from a branch of irmamobile first: let it call the workflow at the commit of your branch here (`irmamobile-status-checks.yml@<sha>`) and open a draft pull request. The workflow then also uses `actions/irmamobile-setup` of that commit. Delivery and the dry run of the store uploads only run on `master` of irmamobile, because its environments allow no other branch.
 
 A workflow that uses an action of this repository checks it out at its own commit, with `job.workflow_repository` and `job.workflow_sha`, instead of referring to `@v1`.
 

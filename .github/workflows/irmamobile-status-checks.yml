@@ -237,7 +237,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prototypes-alpha-android
-          path: ./build/app/outputs/apk/alpha/release/*.apk
+          path: yivi_app/build/app/outputs/apk/alpha/release/*.apk
+          if-no-files-found: error
 
   build-app-ios-alpha:
     runs-on: ${{ inputs.macos-runner }}
